@@ -1,122 +1,114 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'controllers/game_controller.dart';
+import 'l10n/app_localizations.dart';
+import 'logic/game_engine.dart';
+import 'screens/game_screen.dart';
+import 'screens/setup_screen.dart';
+import 'screens/showdown_screen.dart';
+import 'screens/summary_screen.dart';
+import 'theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final controller = GameController();
+  await controller.init();
+  runApp(PokerChipTrackerApp(controller: controller));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class PokerChipTrackerApp extends StatelessWidget {
+  final GameController controller;
 
-  // This widget is the root of your application.
+  const PokerChipTrackerApp({super.key, required this.controller});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RootScreen(controller: controller),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class RootScreen extends StatefulWidget {
+  final GameController controller;
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+  const RootScreen({super.key, required this.controller});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<RootScreen> createState() => _RootScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _RootScreenState extends State<RootScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOfferResume());
+  }
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  Future<void> _maybeOfferResume() async {
+    final c = widget.controller;
+    if (!c.hasSavedGame || c.engine != null || !mounted) return;
+    final t = AppLocalizations.of(context)!;
+    final resume = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text(t.resumeTitle, style: const TextStyle(color: AppColors.text)),
+        content:
+            Text(t.resumeBody, style: const TextStyle(color: AppColors.textMuted)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child:
+                  Text(t.discard, style: const TextStyle(color: AppColors.textMuted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child:
+                  Text(t.resume, style: const TextStyle(color: AppColors.goldText))),
+        ],
+      ),
+    );
+    if (resume == true) {
+      c.resumeSavedGame();
+    } else {
+      c.discardSavedGame();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final engine = widget.controller.engine;
+        final Widget screen;
+        if (engine == null) {
+          screen = SetupScreen(key: const ValueKey('setup'), controller: widget.controller);
+        } else {
+          switch (engine.stage) {
+            case HandStage.betting:
+              screen = GameScreen(key: const ValueKey('game'), controller: widget.controller);
+            case HandStage.showdown:
+              screen =
+                  ShowdownScreen(key: const ValueKey('showdown'), controller: widget.controller);
+            case HandStage.finished:
+              screen =
+                  SummaryScreen(key: const ValueKey('summary'), controller: widget.controller);
+          }
+        }
+        return Scaffold(
+          body: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: screen,
+          ),
+        );
+      },
     );
   }
 }
